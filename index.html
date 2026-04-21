@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Diagnóstico Nexia — Flujo DM</title>
+<link href="https://fonts.googleapis.com/css2?family=Merriweather:ital,wght@0,400;0,700;0,900;1,400;1,700&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --navy: #0B2642;
+  --navy-light: #112E4D;
+  --navy-lighter: #163759;
+  --blue: #133AE2;
+  --blue-glow: rgba(19,58,226,0.15);
+  --blue-muted: rgba(19,58,226,0.6);
+  --magenta: #E0206E;
+  --magenta-glow: rgba(224,32,110,0.12);
+  --magenta-light: #F04A8D;
+  --ice: #E9F6F5;
+  --ice-muted: rgba(233,246,245,0.55);
+  --white: #FFFFFF;
+  --green: #2ECC71;
+  --green-bg: rgba(46,204,113,0.1);
+  --red: #E74C3C;
+  --red-bg: rgba(231,76,60,0.1);
+  --border: rgba(233,246,245,0.08);
+  --border-light: rgba(233,246,245,0.12);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+html, body { height:100%; overflow:hidden; }
+body {
+  font-family: 'Poppins', sans-serif;
+  background: var(--navy);
+  color: var(--ice);
+  display: flex;
+  flex-direction: column;
+}
+
+/* ─── PROGRESS ─── */
+.progress-wrap {
+  position: fixed; top:0; left:0; right:0; z-index:200;
+  height: 3px; background: rgba(233,246,245,0.04);
+}
+.progress-bar {
+  height:100%;
+  background: linear-gradient(90deg, var(--blue), var(--magenta));
+  width:0%; transition: width 0.5s cubic-bezier(0.4,0,0.2,1);
+}
+
+/* ─── TOP BAR ─── */
+.top-bar {
+  padding: 1.2rem 1.5rem 0.8rem;
+  display: flex; align-items: center; justify-content: space-between;
+  flex-shrink: 0;
+  border-bottom: 1px solid var(--border);
+}
+.logo {
+  font-family: 'Poppins', sans-serif;
+  font-size: 0.8rem; font-weight: 700;
+  letter-spacing: 2px; text-transform: uppercase;
+}
+.logo span { color: var(--magenta); }
+.step-counter {
+  font-size: 0.7rem; font-weight: 500;
+  color: var(--ice-muted); letter-spacing: 1px;
+}
+
+/* ─── CARDS ─── */
+.cards-viewport { flex:1; position:relative; overflow:hidden; }
+
+.card {
+  position: absolute; inset:0;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 2rem 1.8rem 3rem;
+  opacity:0; transform: translateX(60px);
+  pointer-events: none;
+  transition: opacity 0.4s ease, transform 0.4s cubic-bezier(0.4,0,0.2,1);
+  overflow-y: auto;
+}
+.card.active { opacity:1; transform:translateX(0); pointer-events:auto; }
+.card.exit-left { opacity:0; transform:translateX(-60px); }
+
+/* ─── CARD TAG ─── */
+.card-tag {
+  display: inline-block;
+  padding: 0.3rem 0.75rem;
+  font-size: 0.6rem; font-weight: 600;
+  letter-spacing: 2px; text-transform: uppercase;
+  margin-bottom: 1.5rem; align-self: flex-start;
+}
+.card-tag.trigger { background: var(--blue-glow); color: var(--blue); border: 1px solid rgba(19,58,226,0.25); }
+.card-tag.msg { background: var(--magenta-glow); color: var(--magenta-light); border: 1px solid rgba(224,32,110,0.2); }
+.card-tag.filter { background: var(--green-bg); color: var(--green); border: 1px solid rgba(46,204,113,0.2); }
+.card-tag.close { background: var(--blue-glow); color: #7B9FFF; border: 1px solid rgba(19,58,226,0.2); }
+.card-tag.exit { background: var(--red-bg); color: #F08080; border: 1px solid rgba(231,76,60,0.2); }
+.card-tag.success { background: var(--green-bg); color: var(--green); border: 1px solid rgba(46,204,113,0.25); }
+.card-tag.info { background: rgba(233,246,245,0.04); color: var(--ice-muted); border: 1px solid var(--border); }
+
+/* ─── CARD CONTENT ─── */
+.card-title {
+  font-family: 'Merriweather', serif;
+  font-size: clamp(1.4rem, 4.5vw, 2rem);
+  font-weight: 900; line-height: 1.25;
+  margin-bottom: 1rem;
+}
+.card-title em { color: var(--magenta); font-style: italic; }
+
+.card-body {
+  font-size: 0.92rem; line-height: 1.75;
+  color: var(--ice-muted); margin-bottom: 1.5rem;
+  max-width: 540px;
+}
+.card-body strong { color: var(--ice); font-weight: 600; }
+
+/* ─── CHECKS ─── */
+.card-checks { list-style:none; margin: 0.8rem 0 1.2rem; }
+.card-checks li {
+  padding: 0.45rem 0; font-size: 0.88rem;
+  color: var(--ice-muted);
+  display: flex; align-items: flex-start; gap: 0.65rem; line-height: 1.5;
+}
+.card-checks .ck {
+  flex-shrink:0; width:20px; height:20px;
+  background: var(--blue); display:flex; align-items:center; justify-content:center;
+  font-size:0.55rem; color:#fff; font-weight:700; margin-top:2px;
+}
+
+/* ─── BUTTONS ─── */
+.card-buttons { display:flex; flex-direction:column; gap:0.55rem; margin-top:auto; }
+
+.card-btn {
+  display:flex; align-items:center; justify-content:space-between;
+  padding: 0.9rem 1.1rem;
+  background: var(--navy-light);
+  border: 1px solid var(--border-light);
+  color: var(--ice); font-family:'Poppins',sans-serif;
+  font-size: 0.85rem; font-weight: 500;
+  cursor:pointer; transition: all 0.25s; text-align:left; line-height:1.4;
+}
+.card-btn:hover, .card-btn:active {
+  background: var(--blue-glow); border-color: var(--blue);
+}
+.card-btn .arrow {
+  flex-shrink:0; margin-left:0.8rem;
+  color: var(--blue); font-size:1rem; transition: transform 0.2s;
+}
+.card-btn:hover .arrow { transform: translateX(4px); }
+
+.card-btn.primary {
+  background: var(--magenta); border-color: var(--magenta); font-weight:600;
+}
+.card-btn.primary:hover { background: var(--magenta-light); }
+.card-btn.primary .arrow { color: rgba(255,255,255,0.7); }
+
+/* ─── PILLS ─── */
+.tag-pills { display:flex; flex-wrap:wrap; gap:0.35rem; margin-top:0.6rem; }
+.pill {
+  padding: 0.2rem 0.55rem; font-size:0.58rem; font-weight:600;
+  letter-spacing:0.5px; background: var(--blue-glow); color: var(--blue-muted);
+  border: 1px solid rgba(19,58,226,0.15);
+}
+
+/* ─── NOTES ─── */
+.card-note {
+  margin-top: 1rem; padding: 0.75rem 1rem;
+  background: rgba(233,246,245,0.02);
+  border-left: 2px solid var(--magenta);
+  font-size: 0.76rem; color: var(--ice-muted); line-height:1.55;
+}
+
+/* ─── TAGS TABLE ─── */
+.tag-row {
+  display:flex; justify-content:space-between; align-items:center;
+  padding: 0.5rem 0; border-bottom: 1px solid var(--border);
+}
+.tag-row code {
+  background: var(--navy-light); padding:0.15rem 0.5rem;
+  font-size:0.72rem; color: var(--magenta-light); font-weight:600;
+  border: 1px solid var(--border-light);
+}
+.tag-row span { font-size:0.78rem; color: var(--ice-muted); }
+
+/* ─── RESTART ─── */
+.restart-btn {
+  margin-top:1.2rem; padding:0.65rem 1.3rem;
+  background:transparent; border:1px solid var(--border-light);
+  color: var(--ice-muted); font-family:'Poppins',sans-serif;
+  font-size:0.78rem; cursor:pointer; transition:all 0.2s;
+  align-self:flex-start;
+}
+.restart-btn:hover { border-color: var(--magenta); color: var(--magenta); }
+
+/* ─── BACK ─── */
+.back-btn {
+  position:fixed; bottom:1.5rem; left:1.5rem; z-index:100;
+  width:40px; height:40px;
+  background: var(--navy-light); border:1px solid var(--border-light);
+  color: var(--ice-muted);
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; font-size:1rem; transition:all 0.2s;
+  opacity:0; pointer-events:none;
+}
+.back-btn.visible { opacity:1; pointer-events:auto; }
+.back-btn:hover { border-color: var(--blue); color: var(--blue); }
+
+/* ─── FLOW CONNECTOR ─── */
+.flow-arrow {
+  text-align:center; padding:0.7rem 0;
+  color: var(--magenta); font-size:0.75rem; font-weight:600;
+  letter-spacing:1px;
+}
+</style>
+</head>
+<body>
+
+<div class="progress-wrap"><div class="progress-bar" id="progressBar"></div></div>
+
+<div class="top-bar">
+  <div class="logo">SOMOS<span>NEXIA</span></div>
+  <div class="step-counter" id="stepCounter">01 / 14</div>
+</div>
+
+<div class="cards-viewport" id="viewport"></div>
+<button class="back-btn" id="backBtn" onclick="goBack()">←</button>
+
+<script>
+const cards = [
+  {
+    id:'trigger', tag:'trigger', tagLabel:'⚡ ACTIVADOR',
+    title:'Palabra clave: <em>DIAGNÓSTICO</em>',
+    body:'Se activa cuando alguien comenta esta palabra en un post, reel, sticker de story o la escribe en un DM directo.',
+    buttons:[{text:'Ver primer mensaje →', goto:1}],
+    note:'CTA para posts: "Si tu negocio factura pero por dentro es un caos → comenta DIAGNÓSTICO"'
+  },
+  {
+    id:'msg1', tag:'msg', tagLabel:'MENSAJE 01',
+    title:'Primer contacto',
+    body:'Hola {{first_name}} 👋\n\nSomos Nexia, <strong>el equipo técnico que las emprendedoras digitales no tienen.</strong>\n\nHas pedido info sobre el <strong>Diagnóstico Nexia</strong> y me parece una señal clara: si estás aquí es porque algo en tu negocio no fluye como debería.\n\nAntes de contarte cómo funciona, necesito saber si tiene sentido para ti. ¿Puedo hacerte 3 preguntas rápidas?',
+    buttons:[
+      {text:'Sí, adelante', goto:3},
+      {text:'Primero cuéntame qué es', goto:2}
+    ]
+  },
+  {
+    id:'msg1b', tag:'msg', tagLabel:'MENSAJE 01b · EXPLICACIÓN',
+    title:'Qué es el <em>Diagnóstico Nexia</em>',
+    body:'Es una <strong>revisión técnica completa</strong> de tu negocio digital.\n\nEn 2-3 horas revisamos TODO: herramientas, embudos, automatizaciones, emails, procesos de venta y operativa.',
+    checks:['Mapa de lo que tienes (y lo que te falta)','Dónde pierdes leads, tiempo o dinero','Plan de acción con 3-5 prioridades concretas'],
+    afterChecks:'<strong>290 € + IVA.</strong> Plazas limitadas al mes.\n\n¿Quieres que veamos si encaja contigo?',
+    buttons:[
+      {text:'Sí, vamos con las preguntas', goto:3},
+      {text:'Ahora no es buen momento', goto:11}
+    ]
+  },
+  {
+    id:'msg2', tag:'filter', tagLabel:'PREGUNTA 01 · FILTRO',
+    title:'¿Tu negocio ya <em>factura</em> de forma recurrente?',
+    body:'No tiene que ser mucho, pero necesito saber que ya vendes.',
+    buttons:[
+      {text:'Sí, ya facturo', goto:4},
+      {text:'Todavía estoy empezando', goto:10}
+    ],
+    note:'Objetivo: filtrar rápido. Si no factura, no cualifica.'
+  },
+  {
+    id:'msg3', tag:'filter', tagLabel:'PREGUNTA 02 · DOLOR',
+    title:'¿Cuál de estas frases <em>te suena más?</em>',
+    body:'',
+    buttons:[
+      {text:'Todo depende de mí, no puedo soltar', goto:5, pill:'dolor_dependencia'},
+      {text:'Tengo herramientas pero no un sistema', goto:5, pill:'dolor_sistema'},
+      {text:'Quiero crecer pero el caos crece más', goto:5, pill:'dolor_escalado'},
+      {text:'No sé qué arreglar primero', goto:5, pill:'dolor_prioridades'}
+    ],
+    note:'Cada opción asigna un tag para personalizar el seguimiento.'
+  },
+  {
+    id:'msg4', tag:'filter', tagLabel:'PREGUNTA 03 · URGENCIA',
+    title:'¿Cuándo necesitarías <em>poner orden</em> en esto?',
+    body:'',
+    buttons:[
+      {text:'Ya, cuanto antes', goto:6, pill:'urgencia_alta'},
+      {text:'Este mes o el que viene', goto:6, pill:'urgencia_media'},
+      {text:'Lo estoy valorando', goto:7, pill:'urgencia_baja'}
+    ]
+  },
+  {
+    id:'cierre', tag:'close', tagLabel:'CIERRE · VENTA',
+    title:'El Diagnóstico tiene todo el <em>sentido</em> para ti.',
+    body:'Así funciona:\n\n<strong>1.</strong> Rellenas un cuestionario breve (10 min)\n<strong>2.</strong> Nos das accesos a tus herramientas\n<strong>3.</strong> Revisamos todo en sesión de 2-3h\n<strong>4.</strong> Te entregamos documento con mapa + plan\n\n<strong>Inversión: 290 € + IVA</strong>\nSolo abrimos <strong>4 plazas al mes.</strong>',
+    buttons:[
+      {text:'Sí, quiero reservar', goto:8, primary:true},
+      {text:'Tengo una duda antes', goto:9}
+    ],
+    note:'Si no pulsa en 24h → follow-up preguntando si quedó alguna duda.'
+  },
+  {
+    id:'cierre_suave', tag:'close', tagLabel:'CIERRE SUAVE',
+    title:'Tomarse el tiempo para decidir es <em>inteligente.</em>',
+    body:'La mayoría de negocios que pasan por el diagnóstico descubren al menos <strong>2-3 fugas de dinero o tiempo</strong> que no sabían que tenían.\n\nNo es magia, es revisar con ojos técnicos lo que tú ya no puedes ver porque estás dentro.\n\nCuando lo tengas claro, escríbeme DIAGNÓSTICO. No caduca.',
+    buttons:[
+      {text:'Avísame el mes que viene', goto:12, pill:'seguimiento_mensual'},
+      {text:'Pensándolo bien, quiero reservar', goto:8, primary:true}
+    ]
+  },
+  {
+    id:'reserva', tag:'success', tagLabel:'✓ CONVERSIÓN',
+    title:'Reserva <em>confirmada</em> 🔥',
+    body:'Te mando el enlace para agendar tu sesión y hacer el pago:\n\n👉 <strong>[ENLACE CALENDLY/PAGO]</strong>\n\nCuando reserves, te llegará automáticamente el cuestionario previo por email.\n\nCualquier duda, aquí estoy. Y bienvenida al equipo que tu negocio necesitaba.',
+    pills:['conversion_diagnostico'],
+    buttons:[], isFinal:true
+  },
+  {
+    id:'duda', tag:'info', tagLabel:'❓ DERIVACIÓN MANUAL',
+    title:'Tiene una <em>duda</em>',
+    body:'<strong>Mensaje:</strong> "Claro, dime. ¿Qué necesitas saber?"\n\n<strong>→ Se pasa a bandeja manual</strong> para que Pilar o Laura respondan.',
+    flow:'↓ 10 min sin respuesta ↓',
+    flowAfter:'Mensaje automático: "Ahora mismo no estoy disponible pero te respondo en menos de 24h. Detalles aquí: [ENLACE LANDING]"',
+    pills:['duda_pendiente'],
+    buttons:[], isFinal:true
+  },
+  {
+    id:'descarte', tag:'exit', tagLabel:'✕ DESCARTE',
+    title:'No factura <em>todavía</em>',
+    body:'Gracias por la honestidad, {{first_name}}.\n\nEl Diagnóstico está pensado para negocios que ya venden. Si todavía estás arrancando, centra toda tu energía en <strong>validar tu oferta y conseguir tus primeras clientas.</strong>\n\nCuando estés facturando, escríbeme DIAGNÓSTICO. Te deseo toda la suerte.',
+    pills:['descartado_no_factura'],
+    buttons:[], isFinal:true,
+    note:'Fin del flujo. No se hace seguimiento.'
+  },
+  {
+    id:'salida', tag:'exit', tagLabel:'← SALIDA',
+    title:'No es <em>buen momento</em>',
+    body:'Sin problema. Cuando te encaje, la palabra mágica es <strong>DIAGNÓSTICO.</strong>\n\nMientras, echa un ojo a nuestro perfil. Publicamos contenido sobre los errores operativos que más dinero cuestan.\n\n¡Un saludo, {{first_name}}!',
+    pills:['salida_momento'],
+    buttons:[], isFinal:true
+  },
+  {
+    id:'recordatorio', tag:'info', tagLabel:'🔁 SEGUIMIENTO MENSUAL',
+    title:'Recordatorio <em>automático</em>',
+    body:'<strong>Se activa el 1 de cada mes. Máximo 3 veces.</strong>\n\n"Hola {{first_name}} 👋\nAcabamos de abrir las plazas del Diagnóstico Nexia para este mes (solo 4). ¿Recuerdas que lo estabas valorando? Si ahora te cuadra, te mando el enlace."',
+    buttons:[
+      {text:'Sí, quiero reservar', goto:8, primary:true},
+      {text:'Todavía no → se reactiva mes siguiente', goto:-1}
+    ],
+    note:'Al tercer mes sin respuesta se elimina del flujo.'
+  },
+  {
+    id:'tags', tag:'info', tagLabel:'🏷️ REFERENCIA',
+    title:'Tags para <em>Manychat</em>',
+    body:'', isTagTable:true,
+    buttons:[], isFinal:true
+  }
+];
+
+const tagData = [
+  ['dolor_dependencia','Todo pasa por ella'],
+  ['dolor_sistema','Herramientas sueltas'],
+  ['dolor_escalado','Crece + caos'],
+  ['dolor_prioridades','No sabe por dónde empezar'],
+  ['urgencia_alta','Quiere actuar ya'],
+  ['urgencia_media','Este mes o el próximo'],
+  ['urgencia_baja','Lo está valorando'],
+  ['seguimiento_mensual','Recordatorio mensual'],
+  ['conversion_diagnostico','Ha reservado'],
+  ['duda_pendiente','Respuesta manual'],
+  ['descartado_no_factura','No cualifica'],
+  ['salida_momento','No es buen momento'],
+];
+
+let currentIndex = 0, history = [0];
+const viewport = document.getElementById('viewport');
+
+function renderCard(c, i) {
+  const el = document.createElement('div');
+  el.className = 'card' + (i===0?' active':'');
+  el.id = 'card-'+i;
+  let h = `<span class="card-tag ${c.tag}">${c.tagLabel}</span>`;
+  h += `<div class="card-title">${c.title}</div>`;
+  if(c.body) h += `<div class="card-body">${c.body.replace(/\n/g,'<br>')}</div>`;
+  if(c.checks){
+    h+='<ul class="card-checks">';
+    c.checks.forEach(ck=>{h+=`<li><span class="ck">✓</span>${ck}</li>`;});
+    h+='</ul>';
+    if(c.afterChecks) h+=`<div class="card-body">${c.afterChecks.replace(/\n/g,'<br>')}</div>`;
+  }
+  if(c.flow){
+    h+=`<div class="flow-arrow">${c.flow}</div>`;
+    if(c.flowAfter) h+=`<div class="card-body" style="font-size:0.85rem;">${c.flowAfter}</div>`;
+  }
+  if(c.isTagTable){
+    tagData.forEach(([tag,desc])=>{
+      h+=`<div class="tag-row"><code>${tag}</code><span>${desc}</span></div>`;
+    });
+  }
+  if(c.pills){
+    h+='<div class="tag-pills">';
+    c.pills.forEach(p=>{h+=`<span class="pill">${p}</span>`;});
+    h+='</div>';
+  }
+  if(c.buttons&&c.buttons.length>0){
+    h+='<div class="card-buttons">';
+    c.buttons.forEach(b=>{
+      const cls=b.primary?'card-btn primary':'card-btn';
+      const oc=b.goto>=0?`onclick="goToCard(${b.goto})"`:'';
+      h+=`<button class="${cls}" ${oc}><span>${b.text}</span><span class="arrow">→</span></button>`;
+      if(b.pill) h+=`<div class="tag-pills" style="margin-top:-0.1rem;margin-bottom:0.25rem;padding-left:0.2rem;"><span class="pill">${b.pill}</span></div>`;
+    });
+    h+='</div>';
+  }
+  if(c.note) h+=`<div class="card-note">${c.note}</div>`;
+  if(c.isFinal) h+=`<button class="restart-btn" onclick="restart()">← Volver al inicio</button>`;
+  el.innerHTML=h;
+  viewport.appendChild(el);
+}
+
+cards.forEach((c,i)=>renderCard(c,i));
+updateUI();
+
+function goToCard(i){
+  document.getElementById('card-'+currentIndex).classList.remove('active');
+  document.getElementById('card-'+currentIndex).classList.add('exit-left');
+  setTimeout(()=>{document.getElementById('card-'+currentIndex)?.classList.remove('exit-left');},500);
+  // fix: need to store old before changing
+  const oldIdx = currentIndex;
+  currentIndex=i; history.push(i);
+  document.getElementById('card-'+i).classList.add('active');
+  setTimeout(()=>{document.getElementById('card-'+oldIdx)?.classList.remove('exit-left');},500);
+  updateUI();
+}
+
+function goBack(){
+  if(history.length<=1)return;
+  document.getElementById('card-'+currentIndex).classList.remove('active');
+  history.pop(); currentIndex=history[history.length-1];
+  document.getElementById('card-'+currentIndex).classList.add('active');
+  updateUI();
+}
+
+function restart(){
+  document.getElementById('card-'+currentIndex).classList.remove('active');
+  currentIndex=0; history=[0];
+  document.getElementById('card-0').classList.add('active');
+  updateUI();
+}
+
+function updateUI(){
+  document.getElementById('progressBar').style.width=((currentIndex+1)/cards.length*100)+'%';
+  document.getElementById('stepCounter').textContent=String(currentIndex+1).padStart(2,'0')+' / '+String(cards.length).padStart(2,'0');
+  const b=document.getElementById('backBtn');
+  history.length>1?b.classList.add('visible'):b.classList.remove('visible');
+}
+</script>
+</body>
+</html>
